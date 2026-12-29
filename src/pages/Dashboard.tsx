@@ -18,6 +18,8 @@ import {
   Circle,
   ArrowUpRight,
   X,
+  Presentation,
+  Server,
 } from 'lucide-react';
 import { AmbientVideoCanvas } from '../components/AmbientVideoCanvas';
 import { audioEngine } from '../engine/audioEngine';
@@ -50,7 +52,7 @@ const Sparkline: React.FC<{ color: string; points: number[] }> = ({ color, point
     .join(' ');
   return (
     <svg viewBox="0 0 100 36" className="h-9 w-24 overflow-visible">
-      <path d={d} fill="none" stroke={color} strokeWidth="2.4" strokeLinecap="round" />
+      <path d={d} fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" />
     </svg>
   );
 };
@@ -79,7 +81,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   const scrollCarousel = (dir: -1 | 1) => {
     audioEngine.playSwipe();
-    carouselRef.current?.scrollBy({ left: dir * 340, behavior: 'smooth' });
+    carouselRef.current?.scrollBy({ left: dir * 350, behavior: 'smooth' });
   };
 
   const onlinePct = overview
@@ -89,11 +91,60 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const activity = overview?.activity24h || [];
   const maxPlays = Math.max(1, ...activity.map((a) => a.plays));
 
+  const quickActions = [
+    {
+      title: 'Falar na Loja Agora',
+      desc: 'Digite o aviso e a voz IA fala sem microfone',
+      icon: Mic2,
+      gradient: 'from-fuchsia-500 to-rose-500',
+      border: 'hover:border-fuchsia-400/60',
+      onClick: () => {
+        markDone('studio');
+        audioEngine.playClick();
+        onGoToTab('studio');
+      },
+    },
+    {
+      title: 'Apresentar ao Cliente',
+      desc: 'Números comerciais crescendo em tela cheia',
+      icon: Presentation,
+      gradient: 'from-amber-400 to-orange-500',
+      border: 'hover:border-amber-400/60',
+      onClick: () => {
+        markDone('commercial');
+        audioEngine.playSuccess();
+        onGoToTab('commercials');
+      },
+    },
+    {
+      title: 'Conectar Tablet / Loja',
+      desc: 'Gere QR Code ou envie o link no WhatsApp',
+      icon: QrCode,
+      gradient: 'from-emerald-400 to-teal-500',
+      border: 'hover:border-emerald-400/60',
+      onClick: () => {
+        markDone('share');
+        audioEngine.playClick();
+        onShareChannel(activeChannel);
+      },
+    },
+    {
+      title: 'Gerenciar 10.000 Portas',
+      desc: 'Todas as rádios e links em alta escala',
+      icon: Server,
+      gradient: 'from-cyan-400 to-violet-500',
+      border: 'hover:border-cyan-400/60',
+      onClick: () => {
+        audioEngine.playClick();
+        onGoToTab('channels');
+      },
+    },
+  ];
+
   const onboardingSteps = [
     {
       id: 'play',
-      title: '1. Ouça uma rádio ao vivo',
-      desc: 'Teste o som realista agora',
+      title: '1. Ouvir rádio ao vivo',
       action: () => {
         markDone('play');
         onPlayChannel(activeChannel);
@@ -101,8 +152,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
     },
     {
       id: 'studio',
-      title: '2. Fale ao vivo com Voz IA',
-      desc: 'Digite e a voz anuncia na loja',
+      title: '2. Testar Voz IA',
       action: () => {
         markDone('studio');
         onGoToTab('studio');
@@ -110,8 +160,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
     },
     {
       id: 'commercial',
-      title: '3. Veja o contador comercial',
-      desc: 'Ideal para apresentar a clientes',
+      title: '3. Ver contador comercial',
       action: () => {
         markDone('commercial');
         onGoToTab('commercials');
@@ -119,8 +168,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
     },
     {
       id: 'share',
-      title: '4. Conecte o tablet da loja',
-      desc: 'Gere QR Code ou envie no WhatsApp',
+      title: '4. Gerar QR Code da loja',
       action: () => {
         markDone('share');
         onShareChannel(activeChannel);
@@ -132,39 +180,44 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   return (
     <div className="space-y-7">
-      {/* Hero Banner with Realistic Studio Visual + Live Audio Canvas */}
-      <section className="relative overflow-hidden rounded-3xl border border-violet-500/25 bg-[#120d22] p-6 sm:p-8 shadow-2xl">
+      {/* Cinematic Luxury Studio Hero */}
+      <section className="relative overflow-hidden rounded-[32px] border border-violet-400/25 bg-[#120c24] p-6 sm:p-9 shadow-2xl">
         <img
           src="images/studio-hero.jpg"
           alt="Estúdio Central CDC"
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-30 mix-blend-luminosity"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35 mix-blend-luminosity scale-105"
         />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0a0714] via-[#120b24]/85 to-fuchsia-950/50" />
-        <AmbientVideoCanvas className="absolute inset-0 h-full w-full opacity-75" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#090613] via-[#120b26]/85 to-fuchsia-950/45" />
+        <AmbientVideoCanvas className="absolute inset-0 h-full w-full opacity-85" />
 
-        <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+        <div className="relative z-10 flex flex-col gap-7 lg:flex-row lg:items-center lg:justify-between">
           <div className="max-w-2xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-fuchsia-500/30 bg-fuchsia-500/15 px-3 py-1 text-xs font-bold text-fuchsia-200">
-              <Sparkles className="h-3.5 w-3.5 text-fuchsia-300" />
-              Bem-vindo à sua central de rádio indoor
+            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-3.5 py-1 text-xs font-bold text-emerald-300 backdrop-blur-md">
+              <span className="h-2 w-2 animate-ping rounded-full bg-emerald-400" />
+              REDE NO AR · {(overview?.onlinePorts || 9665).toLocaleString('pt-BR')} LOJAS TOCANDO AGORA
             </div>
-            <h1 className="mt-3 font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-              Central de Operações CDC
+
+            <h1 className="mt-4 font-display text-3xl font-black tracking-tight text-white sm:text-5xl leading-[1.08]">
+              Central de Operações{' '}
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-violet-300 via-fuchsia-300 to-cyan-300">
+                CDC
+              </span>
             </h1>
-            <p className="mt-2 text-sm text-slate-300 sm:text-base">
-              Controle a música, avisos por voz IA e propagandas das suas lojas de forma simples — preparado para{' '}
-              <span className="font-bold text-cyan-300">
-                {(overview?.totalPorts || 10000).toLocaleString('pt-BR')} portas/links simultâneos
-              </span>.
+
+            <p className="mt-3 text-sm text-slate-200/90 sm:text-base max-w-xl leading-relaxed">
+              Sonorização inteligente, locução instantânea por Voz IA e blocos comerciais ao vivo — tudo simples de operar em até{' '}
+              <strong className="text-cyan-300">
+                {(overview?.totalPorts || 10000).toLocaleString('pt-BR')} portas simultâneas
+              </strong>.
             </p>
 
-            <div className="mt-5 flex flex-wrap items-center gap-2.5">
+            <div className="mt-6 flex flex-wrap items-center gap-3">
               <button
                 onClick={() => {
                   markDone('play');
                   onPlayChannel(activeChannel);
                 }}
-                className="cdc-gradient cdc-glow-violet flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold text-white transition hover:brightness-110 active:scale-95"
+                className="cdc-gradient cdc-glow-violet flex items-center gap-2.5 rounded-2xl px-6 py-3.5 text-sm font-extrabold text-white transition hover:scale-[1.03] active:scale-95"
               >
                 {isPlaying ? <Pause className="h-4 w-4 fill-white" /> : <Play className="h-4 w-4 fill-white" />}
                 {isPlaying ? 'Pausar Rádio' : 'Ouvir Rádio Agora'}
@@ -173,23 +226,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
               <button
                 onClick={() => {
                   audioEngine.playClick();
-                  onGoToTab('studio');
-                }}
-                className="flex items-center gap-2 rounded-xl border border-fuchsia-400/40 bg-fuchsia-500/15 px-4 py-2.5 text-xs font-bold text-fuchsia-100 backdrop-blur-md transition hover:bg-fuchsia-500/25"
-              >
-                <Mic2 className="h-4 w-4 text-fuchsia-300" />
-                Chamada para todos
-              </button>
-
-              <button
-                onClick={() => {
-                  audioEngine.playClick();
                   onNewChannel();
                 }}
-                className="flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-xs font-bold text-white backdrop-blur-md transition hover:bg-white/15"
+                className="flex items-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-5 py-3.5 text-xs font-bold text-white backdrop-blur-md transition hover:bg-white/15"
               >
                 <Plus className="h-4 w-4 text-cyan-300" />
-                Novo canal
+                Criar Novo Canal
               </button>
 
               <select
@@ -198,7 +240,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   audioEngine.playClick();
                   onSelectReseller(e.target.value);
                 }}
-                className="rounded-xl border border-violet-400/30 bg-[#17112b]/90 px-3.5 py-2.5 text-xs font-semibold text-white outline-none focus:border-fuchsia-400"
+                className="rounded-2xl border border-violet-400/30 bg-[#150f29]/90 px-4 py-3.5 text-xs font-bold text-white outline-none focus:border-fuchsia-400 backdrop-blur-md"
               >
                 <option value="all">Todas as revendas</option>
                 {resellers.map((r) => (
@@ -210,79 +252,250 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </div>
           </div>
 
-          {/* Live Commercial Impact Highlight Box */}
+          {/* Live Commercial Impact Glass Monitor */}
           <button
             onClick={() => {
               audioEngine.playSuccess();
               onGoToTab('commercials');
             }}
-            className="group relative flex flex-col items-start rounded-2xl border border-fuchsia-400/30 bg-[#150f29]/85 p-5 text-left backdrop-blur-xl transition hover:scale-[1.02] hover:border-fuchsia-400/60 lg:w-80"
+            className="group relative flex flex-col items-start rounded-3xl cdc-glass p-6 text-left transition hover:scale-[1.02] hover:border-fuchsia-400/60 lg:w-[340px]"
           >
             <div className="flex w-full items-center justify-between">
-              <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-300">
-                <span className="h-2 w-2 animate-ping rounded-full bg-emerald-400" />
+              <span className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-emerald-300">
+                <Sparkles className="h-3.5 w-3.5" />
                 Alcance Comercial Ao Vivo
               </span>
               <TrendingUp className="h-4 w-4 text-fuchsia-400 transition group-hover:translate-x-0.5" />
             </div>
-            <p className="mt-2 font-display text-3xl font-black tabular-nums text-transparent bg-clip-text bg-gradient-to-r from-white via-fuchsia-200 to-cyan-300">
+
+            <p className="mt-2.5 font-display text-4xl font-black tabular-nums text-transparent bg-clip-text bg-gradient-to-r from-white via-fuchsia-200 to-cyan-300">
               {(overview?.totalCommercialReach || 3468090).toLocaleString('pt-BR')}
             </p>
-            <p className="mt-1 text-xs text-slate-400">
-              pessoas impactadas nos blocos comerciais · <span className="text-emerald-300 font-semibold">clique para apresentar</span>
+            <p className="mt-1 text-xs text-slate-300">
+              pessoas impactadas nos blocos comerciais
             </p>
+
+            <div className="mt-4 flex w-full items-center justify-between rounded-2xl border border-white/10 bg-black/40 px-3.5 py-2.5 text-[11px]">
+              <span className="text-emerald-300 font-bold">▲ Subindo agora</span>
+              <span className="font-bold text-fuchsia-300 group-hover:underline">
+                Abrir apresentação →
+              </span>
+            </div>
           </button>
         </div>
       </section>
 
-      {/* Beginner-Friendly Interactive Quickstart Checklist */}
-      {showOnboarding && (
-        <section className="rounded-3xl border border-cyan-500/25 bg-gradient-to-r from-[#130f26] via-[#15102b] to-cyan-950/20 p-5">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-cyan-300">
-                Primeiros Passos ({completedCount}/4 concluídos)
-              </p>
-              <h2 className="font-display text-base font-bold text-white">
-                Nunca usou um sistema de rádio indoor? Comece por aqui:
-              </h2>
+      {/* Ultra-Intuitive 4-Tile Action Hub ("O que você quer fazer agora?") */}
+      <section>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="font-display text-base font-extrabold text-white">
+            O que você quer fazer agora?
+          </h2>
+          {showOnboarding && (
+            <div className="hidden sm:flex items-center gap-2 text-xs text-slate-400">
+              <span className="text-cyan-300 font-bold">{completedCount}/4</span> passos testados
             </div>
-            <button
-              onClick={() => setShowOnboarding(false)}
-              className="rounded-full bg-white/5 p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
-              title="Ocultar guia rápido"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-          <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+          )}
+        </div>
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+          {quickActions.map((act) => {
+            const Icon = act.icon;
+            return (
+              <button
+                key={act.title}
+                onClick={act.onClick}
+                className={`group cdc-card flex items-center gap-4 rounded-3xl p-4 text-left transition-all duration-200 hover:-translate-y-1 active:scale-[0.98] ${act.border}`}
+              >
+                <div
+                  className={`flex h-13 w-13 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ${act.gradient} text-white shadow-lg transition group-hover:scale-110`}
+                >
+                  <Icon className="h-6 w-6" />
+                </div>
+                <div className="min-w-0">
+                  <p className="font-display text-sm font-extrabold text-white group-hover:text-fuchsia-200 transition">
+                    {act.title}
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-400 leading-snug">{act.desc}</p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Compact Collapsible Beginner Progress Bar */}
+      {showOnboarding && (
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cyan-500/20 bg-cyan-500/5 px-4 py-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-extrabold text-cyan-300 mr-1">Tour Rápido:</span>
             {onboardingSteps.map((st) => {
               const done = Boolean(doneSteps[st.id]);
               return (
                 <button
                   key={st.id}
                   onClick={st.action}
-                  className={`flex items-start gap-3 rounded-2xl border p-3.5 text-left transition hover:scale-[1.01] ${
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${
                     done
-                      ? 'border-emerald-500/40 bg-emerald-500/10'
-                      : 'border-white/10 bg-black/30 hover:border-fuchsia-400/45'
+                      ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200'
+                      : 'border-white/10 bg-white/5 text-slate-300 hover:border-fuchsia-400/50 hover:text-white'
                   }`}
                 >
                   {done ? (
-                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-400" />
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
                   ) : (
-                    <Circle className="mt-0.5 h-5 w-5 shrink-0 text-violet-400" />
+                    <Circle className="h-3.5 w-3.5 text-violet-400" />
                   )}
-                  <div>
-                    <p className="text-xs font-bold text-white">{st.title}</p>
-                    <p className="mt-0.5 text-[11px] text-slate-400">{st.desc}</p>
-                  </div>
+                  {st.title}
                 </button>
               );
             })}
           </div>
+          <button
+            onClick={() => setShowOnboarding(false)}
+            className="rounded-full p-1 text-slate-400 hover:bg-white/10 hover:text-white"
+            title="Fechar tour rápido"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </section>
       )}
+
+      {/* Tablet/iFood Swipeable Station Carousel (Featured front and center!) */}
+      <section>
+        <div className="mb-3.5 flex items-center justify-between">
+          <div>
+            <h2 className="font-display text-lg font-extrabold text-white">
+              Suas Rádios Ao Vivo — Deslize para controlar
+            </h2>
+            <p className="text-xs text-slate-400">
+              Toque para ouvir, enviar o link no WhatsApp/QR Code da loja ou abrir a tela do Player
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => scrollCarousel(-1)}
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white transition hover:bg-violet-500/30 active:scale-95"
+              title="Deslizar para esquerda"
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+            <button
+              onClick={() => scrollCarousel(1)}
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white transition hover:bg-violet-500/30 active:scale-95"
+              title="Deslizar para direita"
+            >
+              <ChevronRight className="h-5 w-5" />
+            </button>
+          </div>
+        </div>
+
+        <div
+          ref={carouselRef}
+          className="no-scrollbar flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2"
+        >
+          {featuredChannels.map((ch) => {
+            const isCurrent = activeChannel.id === ch.id && isPlaying;
+            return (
+              <div
+                key={ch.id}
+                className={`group relative w-[300px] sm:w-[330px] shrink-0 snap-start overflow-hidden rounded-[28px] transition-all duration-300 ${
+                  isCurrent
+                    ? 'border border-fuchsia-400/70 bg-[#1a1233] shadow-2xl shadow-fuchsia-600/25'
+                    : 'cdc-card hover:-translate-y-1'
+                }`}
+              >
+                <div className="relative h-40 overflow-hidden">
+                  <img
+                    src={ch.image}
+                    alt={ch.name}
+                    className="h-full w-full object-cover transition duration-700 group-hover:scale-110"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#130e24] via-black/35 to-transparent" />
+
+                  <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-black/70 px-3 py-1 text-[10px] font-extrabold text-emerald-300 backdrop-blur-md border border-emerald-500/35">
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+                    {ch.status}
+                  </div>
+
+                  <div className="absolute right-3 top-3 rounded-full bg-black/70 px-2.5 py-1 text-[10px] font-bold text-cyan-200 backdrop-blur-md border border-white/15">
+                    Porta {ch.portNumber}
+                  </div>
+
+                  {isCurrent && (
+                    <div className="absolute right-3 bottom-12 flex items-end gap-1 rounded-xl bg-black/65 px-2.5 py-1.5 backdrop-blur-md border border-fuchsia-400/40 h-8">
+                      {[0.4, 0.9, 0.6, 1].map((h, idx) => (
+                        <span
+                          key={idx}
+                          className="eq-bar w-1 rounded-full bg-gradient-to-t from-fuchsia-500 to-cyan-300"
+                          style={{ height: `${Math.round(h * 18)}px`, animationDelay: `${idx * 0.12}s` }}
+                        />
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="absolute bottom-3 left-3.5 right-3.5">
+                    <h3 className="truncate font-display text-lg font-extrabold text-white">
+                      {ch.name}
+                    </h3>
+                    <p className="truncate text-xs text-slate-300">{ch.subtitle}</p>
+                  </div>
+                </div>
+
+                <div className="p-4 pt-3">
+                  <div className="flex items-center justify-between rounded-2xl bg-black/35 px-3.5 py-2.5 border border-white/5">
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                        Tocando agora
+                      </p>
+                      <p className="truncate text-xs font-bold text-white">{ch.currentBlock}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="font-display text-base font-black tabular-nums text-cyan-300">
+                        {ch.listeners.toLocaleString('pt-BR')}
+                      </p>
+                      <p className="text-[10px] text-slate-400">ouvintes</p>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-3 gap-2">
+                    <button
+                      onClick={() => onPlayChannel(ch)}
+                      className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold transition active:scale-95 ${
+                        isCurrent
+                          ? 'cdc-gradient text-white shadow-lg'
+                          : 'bg-white/10 text-white hover:bg-violet-500/35'
+                      }`}
+                    >
+                      {isCurrent ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                      {isCurrent ? 'Pausar' : 'Ouvir'}
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        audioEngine.playClick();
+                        onShareChannel(ch);
+                      }}
+                      className="flex items-center justify-center gap-1 rounded-xl bg-emerald-500/10 py-2.5 text-xs font-bold text-emerald-200 border border-emerald-500/25 transition hover:bg-emerald-500/20 active:scale-95"
+                      title="QR Code e WhatsApp da loja"
+                    >
+                      <QrCode className="h-3.5 w-3.5" />
+                      Enviar
+                    </button>
+
+                    <button
+                      onClick={() => onOpenStandalone(ch)}
+                      className="flex items-center justify-center gap-1 rounded-xl bg-white/5 py-2.5 text-xs font-bold text-slate-200 border border-white/10 transition hover:bg-white/10 active:scale-95"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5 text-cyan-300" />
+                      Abrir
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
 
       {/* Clickable KPI Cards Grid */}
       <section className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 xl:grid-cols-5">
@@ -291,7 +504,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             audioEngine.playClick();
             onGoToTab('resellers');
           }}
-          className="group rounded-2xl border border-violet-500/20 bg-[#130f24] p-4 text-left transition hover:-translate-y-0.5 hover:border-violet-400/50"
+          className="group cdc-card rounded-2xl p-4 text-left transition hover:-translate-y-1"
         >
           <div className="flex items-center justify-between text-xs font-medium text-slate-400">
             <span className="flex items-center gap-2">
@@ -316,7 +529,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             audioEngine.playClick();
             onGoToTab('establishments');
           }}
-          className="group rounded-2xl border border-violet-500/20 bg-[#130f24] p-4 text-left transition hover:-translate-y-0.5 hover:border-fuchsia-400/50"
+          className="group cdc-card rounded-2xl p-4 text-left transition hover:-translate-y-1"
         >
           <div className="flex items-center justify-between text-xs font-medium text-slate-400">
             <span className="flex items-center gap-2">
@@ -341,7 +554,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             audioEngine.playClick();
             onGoToTab('channels');
           }}
-          className="group rounded-2xl border border-violet-500/20 bg-[#130f24] p-4 text-left transition hover:-translate-y-0.5 hover:border-cyan-400/50"
+          className="group cdc-card rounded-2xl p-4 text-left transition hover:-translate-y-1"
         >
           <div className="flex items-center justify-between text-xs font-medium text-slate-400">
             <span className="flex items-center gap-2">
@@ -366,7 +579,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             audioEngine.playClick();
             onGoToTab('players');
           }}
-          className="group rounded-2xl border border-violet-500/20 bg-[#130f24] p-4 text-left transition hover:-translate-y-0.5 hover:border-emerald-400/50"
+          className="group cdc-card rounded-2xl p-4 text-left transition hover:-translate-y-1"
         >
           <div className="flex items-center justify-between text-xs font-medium text-slate-400">
             <span className="flex items-center gap-2">
@@ -391,7 +604,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             audioEngine.playClick();
             onGoToTab('commercials');
           }}
-          className="group col-span-2 sm:col-span-1 rounded-2xl border border-amber-500/25 bg-[#130f24] p-4 text-left transition hover:-translate-y-0.5 hover:border-amber-400/50"
+          className="group cdc-card col-span-2 sm:col-span-1 rounded-2xl p-4 text-left transition hover:-translate-y-1"
         >
           <div className="flex items-center justify-between text-xs font-medium text-slate-400">
             <span className="flex items-center gap-2">
@@ -412,132 +625,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </button>
       </section>
 
-      {/* Modern Tablet/iFood Swipeable Station Carousel */}
-      <section>
-        <div className="mb-3.5 flex items-center justify-between">
-          <div>
-            <h2 className="font-display text-lg font-bold text-white">
-              Canais em Destaque — Deslize para controlar
-            </h2>
-            <p className="text-xs text-slate-400">
-              Toque em qualquer cartão para ouvir ao vivo, gerar QR Code / WhatsApp da loja ou abrir o player
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => scrollCarousel(-1)}
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white transition hover:bg-violet-500/25"
-              title="Deslizar para esquerda"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <button
-              onClick={() => scrollCarousel(1)}
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white transition hover:bg-violet-500/25"
-              title="Deslizar para direita"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-
-        <div
-          ref={carouselRef}
-          className="no-scrollbar flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2"
-        >
-          {featuredChannels.map((ch) => {
-            const isCurrent = activeChannel.id === ch.id && isPlaying;
-            return (
-              <div
-                key={ch.id}
-                className={`group relative w-[290px] sm:w-[320px] shrink-0 snap-start overflow-hidden rounded-3xl border transition-all duration-300 ${
-                  isCurrent
-                    ? 'border-fuchsia-400/60 bg-[#191230] shadow-xl shadow-fuchsia-600/20'
-                    : 'border-violet-500/20 bg-[#130f24] hover:border-violet-400/45'
-                }`}
-              >
-                <div className="relative h-36 overflow-hidden">
-                  <img
-                    src={ch.image}
-                    alt={ch.name}
-                    className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#130f24] via-black/30 to-transparent" />
-
-                  <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-black/65 px-2.5 py-1 text-[10px] font-bold text-emerald-300 backdrop-blur-md border border-emerald-500/30">
-                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
-                    {ch.status}
-                  </div>
-
-                  <div className="absolute right-3 top-3 rounded-full bg-black/65 px-2.5 py-1 text-[10px] font-bold text-slate-200 backdrop-blur-md border border-white/10">
-                    Porta {ch.portNumber}
-                  </div>
-
-                  <div className="absolute bottom-2.5 left-3 right-3">
-                    <h3 className="truncate font-display text-base font-bold text-white">
-                      {ch.name}
-                    </h3>
-                    <p className="truncate text-[11px] text-slate-300">{ch.subtitle}</p>
-                  </div>
-                </div>
-
-                <div className="p-4 pt-3">
-                  <div className="flex items-center justify-between rounded-xl bg-black/30 px-3 py-2 border border-white/5">
-                    <div className="min-w-0">
-                      <p className="text-[10px] text-slate-400">Tocando agora</p>
-                      <p className="truncate text-xs font-bold text-white">{ch.currentBlock}</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="font-display text-sm font-black tabular-nums text-cyan-300">
-                        {ch.listeners.toLocaleString('pt-BR')}
-                      </p>
-                      <p className="text-[10px] text-slate-400">ouvintes</p>
-                    </div>
-                  </div>
-
-                  <div className="mt-3 grid grid-cols-3 gap-2">
-                    <button
-                      onClick={() => onPlayChannel(ch)}
-                      className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition ${
-                        isCurrent
-                          ? 'cdc-gradient text-white shadow-md'
-                          : 'bg-white/10 text-white hover:bg-violet-500/30'
-                      }`}
-                    >
-                      {isCurrent ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-                      {isCurrent ? 'Pausar' : 'Ouvir'}
-                    </button>
-
-                    <button
-                      onClick={() => {
-                        audioEngine.playClick();
-                        onShareChannel(ch);
-                      }}
-                      className="flex items-center justify-center gap-1 rounded-xl bg-white/5 py-2 text-xs font-semibold text-slate-200 border border-white/10 transition hover:bg-white/10"
-                      title="QR Code e WhatsApp da loja"
-                    >
-                      <QrCode className="h-3.5 w-3.5 text-emerald-300" />
-                      Enviar
-                    </button>
-
-                    <button
-                      onClick={() => onOpenStandalone(ch)}
-                      className="flex items-center justify-center gap-1 rounded-xl bg-white/5 py-2 text-xs font-semibold text-slate-200 border border-white/10 transition hover:bg-white/10"
-                    >
-                      <ExternalLink className="h-3.5 w-3.5 text-cyan-300" />
-                      Abrir
-                    </button>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
       {/* Bottom Charts Row */}
       <section className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-        <div className="lg:col-span-2 rounded-3xl border border-violet-500/20 bg-[#130f24] p-5 sm:p-6">
+        <div className="lg:col-span-2 cdc-card rounded-3xl p-5 sm:p-6">
           <div className="flex items-center justify-between">
             <div>
               <h3 className="font-display text-base font-bold text-white">Atividade da Rede</h3>
@@ -606,7 +696,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </div>
         </div>
 
-        <div className="rounded-3xl border border-violet-500/20 bg-[#130f24] p-5 sm:p-6 flex flex-col justify-between">
+        <div className="cdc-card rounded-3xl p-5 sm:p-6 flex flex-col justify-between">
           <div>
             <h3 className="font-display text-base font-bold text-white">Status dos Players</h3>
             <p className="text-xs text-slate-400">Saúde das portas conectadas em tempo real</p>

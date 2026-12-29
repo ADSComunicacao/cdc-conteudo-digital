@@ -749,6 +749,7 @@ export function App() {
         )}
       </Layout>
 
+      {/* MasterPlayerBar with Share */}
       <MasterPlayerBar
         channel={activeChannel}
         isPlaying={isPlaying}
@@ -756,6 +757,7 @@ export function App() {
         onNext={() => handleNextPrev(1)}
         onPrev={() => handleNextPrev(-1)}
         onOpenStandalone={(ch) => setStandaloneChannel(ch)}
+        onShareChannel={(ch) => setShareChannel(ch)}
       />
 
       {/* QR Code & WhatsApp Share Modal */}

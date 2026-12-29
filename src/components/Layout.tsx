@@ -101,9 +101,9 @@ export const Layout: React.FC<LayoutProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#08060f] text-white flex flex-col">
+    <div className="min-h-screen cdc-grid-bg text-white flex flex-col">
       {/* Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-violet-500/15 bg-[#0b0816]/90 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b border-violet-500/15 bg-[#090613]/80 backdrop-blur-2xl">
         <div className="flex h-16 items-center justify-between gap-4 px-4 lg:px-6">
           <div className="flex items-center gap-6">
             <button onClick={() => handleNav('dashboard')} className="text-left">
@@ -177,7 +177,7 @@ export const Layout: React.FC<LayoutProps> = ({
 
       <div className="flex flex-1">
         {/* Desktop Sidebar */}
-        <aside className="hidden lg:flex w-64 shrink-0 flex-col justify-between border-r border-violet-500/15 bg-[#0c0918] px-3 py-5 pb-32">
+        <aside className="hidden lg:flex w-64 shrink-0 flex-col justify-between border-r border-violet-500/15 bg-[#0b0717]/75 backdrop-blur-2xl px-3.5 py-5 pb-36">
           <nav className="space-y-6">
             {NAV_GROUPS.map((group) => (
               <div key={group.label}>
