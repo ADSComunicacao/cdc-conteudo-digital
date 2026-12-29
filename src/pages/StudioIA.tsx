@@ -8,6 +8,7 @@ import {
   Volume2,
   Wand2,
   Radio,
+  Headphones,
 } from 'lucide-react';
 import { audioEngine, VOICE_PROFILES } from '../engine/audioEngine';
 import type { RadioChannel, StudioCall } from '../types/cdc';
@@ -18,6 +19,29 @@ interface StudioIAProps {
   onSaveCall: (call: Omit<StudioCall, 'id' | 'createdAt'>) => Promise<void>;
   onToast: (msg: string) => void;
 }
+
+const QUICK_TEMPLATES = [
+  {
+    label: '🍞 Pão quentinho',
+    text: 'Atenção clientes! Acabou de sair pão francês quentinho da nossa padaria. Aproveite!',
+  },
+  {
+    label: '⚡ Oferta no caixa',
+    text: 'Oferta relâmpago! Só nos próximos quinze minutos, condições especiais esperando por você nos caixas.',
+  },
+  {
+    label: '🕒 Fechamento 15 min',
+    text: 'Atenção senhores clientes! Nossa loja encerrará o atendimento em quinze minutos. Obrigado pela preferência!',
+  },
+  {
+    label: '👋 Boas-vindas',
+    text: 'Seja muito bem-vindo! É um prazer receber você aqui. Aproveite a nossa seleção musical exclusiva.',
+  },
+  {
+    label: '💪 Treino / Academia',
+    text: 'Bora manter o foco no treino! Hidrate-se e aproveite a energia da nossa playlist Workout Hits!',
+  },
+];
 
 const AI_IDEAS: Record<string, string[]> = {
   'Ofertas do dia': [
@@ -54,7 +78,6 @@ export const StudioIA: React.FC<StudioIAProps> = ({
   const [theme, setTheme] = useState<string>('Ofertas do dia');
   const [isSpeaking, setIsSpeaking] = useState(false);
 
-  // Real microphone recorder state
   const [isRecording, setIsRecording] = useState(false);
   const [recordings, setRecordings] = useState<{ id: string; url: string; label: string; time: string }[]>([]);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -68,7 +91,7 @@ export const StudioIA: React.FC<StudioIAProps> = ({
 
   const handleSpeakNow = async () => {
     if (!text.trim()) {
-      onToast('Digite o texto da chamada antes de falar.');
+      onToast('Digite o texto da chamada ou escolha um modelo pronto acima.');
       return;
     }
     setIsSpeaking(true);
@@ -87,6 +110,18 @@ export const StudioIA: React.FC<StudioIAProps> = ({
       theme,
     });
     onToast(`Chamada enviada ao vivo com voz de ${selectedVoice.name}!`);
+  };
+
+  const handleSampleVoice = (e: React.MouseEvent, id: string, name: string) => {
+    e.stopPropagation();
+    setVoiceId(id);
+    setIsSpeaking(true);
+    audioEngine.speakAnnouncement(
+      `Olá! Eu sou ${name}, da CDC Conteúdo Digital. Sua rádio indoor no ar!`,
+      id,
+      () => setIsSpeaking(true),
+      () => setIsSpeaking(false)
+    );
   };
 
   const handleGenerateIdea = () => {
@@ -148,7 +183,7 @@ export const StudioIA: React.FC<StudioIAProps> = ({
           className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-25"
         />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0d0919] via-[#130e24]/90 to-fuchsia-950/40" />
-        <div className="relative z-10 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <div className="inline-flex items-center gap-2 rounded-full bg-rose-500/20 px-3 py-1 text-xs font-bold text-rose-300 border border-rose-500/35">
               <span className={`h-2 w-2 rounded-full bg-rose-400 ${isSpeaking || isRecording ? 'animate-ping' : ''}`} />
@@ -158,8 +193,24 @@ export const StudioIA: React.FC<StudioIAProps> = ({
               Estúdio IA & Chamada Instantânea
             </h1>
             <p className="text-sm text-slate-300">
-              Digite o texto e a voz fala por você sem microfone — ou grave diretamente ao vivo para toda a rede.
+              Escolha um aviso pronto ou digite o texto — a voz fala por você na loja sem precisar de microfone.
             </p>
+          </div>
+
+          {/* Live Voice VU Meter */}
+          <div className="flex items-end gap-1.5 rounded-2xl border border-white/10 bg-black/45 px-4 py-3 h-14">
+            {[0.35, 0.7, 0.5, 0.95, 0.65, 1, 0.55, 0.85, 0.45].map((h, i) => (
+              <span
+                key={i}
+                className={`w-1.5 rounded-full bg-gradient-to-t from-violet-500 via-fuchsia-400 to-cyan-300 transition-all ${
+                  isSpeaking || isRecording ? 'eq-bar' : 'opacity-35'
+                }`}
+                style={{
+                  height: `${isSpeaking || isRecording ? Math.round(h * 34) : 10}px`,
+                  animationDelay: `${i * 0.08}s`,
+                }}
+              />
+            ))}
           </div>
         </div>
       </div>
@@ -179,7 +230,9 @@ export const StudioIA: React.FC<StudioIAProps> = ({
 
           {/* Target Channel Selector */}
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-slate-400">Enviar para</label>
+            <label className="mb-1.5 block text-xs font-semibold text-slate-400">
+              1. Para qual loja enviar?
+            </label>
             <select
               value={target}
               onChange={(e) => {
@@ -197,47 +250,76 @@ export const StudioIA: React.FC<StudioIAProps> = ({
             </select>
           </div>
 
-          {/* Voice Selector Grid (Clara, Rafael, Marcos, Bianca) */}
+          {/* Voice Selector Grid with Sample Button */}
           <div>
             <label className="mb-2 block text-xs font-semibold text-slate-400">
-              Escolha a Voz do Locutor
+              2. Escolha a Voz (clique no fone para ouvir amostra)
             </label>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               {VOICE_PROFILES.map((v) => {
                 const active = v.id === voiceId;
                 return (
-                  <button
+                  <div
                     key={v.id}
                     onClick={() => {
                       audioEngine.playClick();
                       setVoiceId(v.id);
                     }}
-                    className={`flex items-center gap-3 rounded-2xl border p-3.5 text-left transition ${
+                    className={`cursor-pointer flex items-center justify-between gap-2 rounded-2xl border p-3 transition ${
                       active
                         ? 'border-fuchsia-400 bg-fuchsia-500/15 shadow-lg shadow-fuchsia-500/15'
                         : 'border-white/10 bg-[#0d0a1a] hover:border-violet-400/40'
                     }`}
                   >
-                    <div
-                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br ${v.color} text-sm font-black text-white shadow-md`}
+                    <div className="flex items-center gap-3">
+                      <div
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br ${v.color} text-sm font-black text-white shadow-md`}
+                      >
+                        {v.initial}
+                      </div>
+                      <div>
+                        <p className="text-sm font-bold text-white">{v.name}</p>
+                        <p className="text-xs text-slate-400">{v.role}</p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => handleSampleVoice(e, v.id, v.name)}
+                      className="rounded-xl border border-white/10 bg-white/5 p-2 text-cyan-300 transition hover:bg-violet-500/30 hover:text-white"
+                      title={`Ouvir amostra de ${v.name}`}
                     >
-                      {v.initial}
-                    </div>
-                    <div>
-                      <p className="text-sm font-bold text-white">{v.name}</p>
-                      <p className="text-xs text-slate-400">{v.role}</p>
-                    </div>
-                  </button>
+                      <Headphones className="h-4 w-4" />
+                    </button>
+                  </div>
                 );
               })}
             </div>
           </div>
 
+          {/* 1-Click Ready Templates for Beginners */}
+          <div>
+            <label className="mb-2 block text-xs font-semibold text-slate-400">
+              3. Avisos prontos em 1 clique (ou escreva o seu abaixo)
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {QUICK_TEMPLATES.map((tpl) => (
+                <button
+                  key={tpl.label}
+                  type="button"
+                  onClick={() => {
+                    audioEngine.playClick();
+                    setText(tpl.text);
+                  }}
+                  className="rounded-full border border-violet-500/25 bg-violet-500/10 px-3 py-1.5 text-xs font-semibold text-violet-200 transition hover:border-fuchsia-400 hover:bg-fuchsia-500/20"
+                >
+                  {tpl.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* Script Textarea */}
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-slate-400">
-              O que vai ser falado
-            </label>
             <textarea
               rows={4}
               value={text}
@@ -283,7 +365,6 @@ export const StudioIA: React.FC<StudioIAProps> = ({
 
         {/* Right: AI Surprise Call + History & Recordings */}
         <div className="lg:col-span-5 space-y-5">
-          {/* Chamada Surpresa com IA */}
           <div className="rounded-3xl border border-violet-500/25 bg-gradient-to-br from-[#181130] to-[#120d22] p-5 sm:p-6">
             <div className="flex items-center justify-between">
               <h3 className="font-display text-base font-bold text-white flex items-center gap-2">
@@ -322,7 +403,6 @@ export const StudioIA: React.FC<StudioIAProps> = ({
             </button>
           </div>
 
-          {/* Chamadas Recentes */}
           <div className="rounded-3xl border border-violet-500/20 bg-[#130f24] p-5 sm:p-6">
             <h3 className="font-display text-base font-bold text-white">Chamadas recentes</h3>
             <div className="mt-3.5 space-y-2.5 max-h-72 overflow-y-auto pr-1">
@@ -357,14 +437,13 @@ export const StudioIA: React.FC<StudioIAProps> = ({
               ))}
             </div>
 
-            {/* Mic Recordings */}
             <h4 className="mt-5 font-display text-sm font-bold text-white flex items-center gap-2">
               <Radio className="h-4 w-4 text-cyan-400" />
               Gravações de Microfone
             </h4>
             {recordings.length === 0 ? (
               <p className="mt-2 rounded-2xl border border-dashed border-white/15 p-4 text-center text-xs text-slate-500">
-                Nenhuma gravação neste canal ainda. Use o botão "Gravar com microfone" acima.
+                Nenhuma gravação ainda. Use o botão "Gravar com microfone" ao lado.
               </p>
             ) : (
               <div className="mt-2.5 space-y-2">

@@ -12,7 +12,7 @@ import type {
   SystemOverview,
 } from '../types/cdc';
 
-const STORAGE_KEY = 'cdc_conteudo_digital_state_v1';
+const STORAGE_KEY = 'cdc_conteudo_digital_state_v2';
 
 interface LocalState {
   resellers: Reseller[];
@@ -279,7 +279,7 @@ function createSeedState(): LocalState {
 
   const days: DayOfWeek[] = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
   const schedule: ScheduleBlock[] = [];
-  for (const ch of featuredChannels.slice(0, 4)) {
+  for (const ch of featuredChannels) {
     for (const day of days) {
       defaultDayBlocks.forEach((b, i) => {
         schedule.push({ id: `sch-${ch.id}-${day}-${i}`, channelId: ch.id, day, ...b });
@@ -507,6 +507,28 @@ class LocalCDCStore {
       });
     }
     this.pool = generated;
+  }
+
+  public seedScheduleForChannel(channelId: string) {
+    const days: DayOfWeek[] = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
+    const starter: Omit<ScheduleBlock, 'id' | 'channelId' | 'day'>[] = [
+      { time: '08:00', title: 'Vinheta de abertura', type: 'JINGLE', durationMin: 5 },
+      { time: '08:05', title: 'Musical manhã', type: 'MÚSICA', durationMin: 115 },
+      { time: '10:00', title: 'Bloco comercial manhã', type: 'BLOCO COMERCIAL', durationMin: 15 },
+      { time: '14:00', title: 'Musical tarde', type: 'MÚSICA', durationMin: 120 },
+      { time: '16:00', title: 'Bloco comercial tarde', type: 'BLOCO COMERCIAL', durationMin: 15, isNowPlaying: true },
+      { time: '19:00', title: 'Encerramento institucional', type: 'CHAMADA', durationMin: 5 },
+    ];
+    for (const day of days) {
+      starter.forEach((b, idx) => {
+        this.state.schedule.push({
+          id: `sch-${channelId}-${day}-${Date.now()}-${idx}`,
+          channelId,
+          day,
+          ...b,
+        });
+      });
+    }
   }
 
   public getOverview(resellerId = 'all'): SystemOverview {

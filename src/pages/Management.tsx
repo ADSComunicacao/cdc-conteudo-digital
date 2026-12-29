@@ -10,6 +10,11 @@ import {
   ExternalLink,
   Search,
   X,
+  Trash2,
+  QrCode,
+  Volume2,
+  Printer,
+  Play,
 } from 'lucide-react';
 import { audioEngine } from '../engine/audioEngine';
 import type { CommercialBlock, Establishment, RadioChannel, Reseller } from '../types/cdc';
@@ -21,8 +26,11 @@ interface ManagementProps {
   channels: RadioChannel[];
   commercials: CommercialBlock[];
   onAddReseller: (data: Partial<Reseller>) => Promise<void>;
+  onDeleteReseller: (id: string) => Promise<void>;
   onAddEstablishment: (data: Partial<Establishment>) => Promise<void>;
+  onDeleteEstablishment: (id: string) => Promise<void>;
   onOpenStandalone: (ch: RadioChannel) => void;
+  onShareChannel: (ch: RadioChannel) => void;
   onToast: (msg: string) => void;
 }
 
@@ -33,8 +41,11 @@ export const Management: React.FC<ManagementProps> = ({
   channels,
   commercials,
   onAddReseller,
+  onDeleteReseller,
   onAddEstablishment,
+  onDeleteEstablishment,
   onOpenStandalone,
+  onShareChannel,
   onToast,
 }) => {
   const [search, setSearch] = useState('');
@@ -42,6 +53,7 @@ export const Management: React.FC<ManagementProps> = ({
   const [name, setName] = useState('');
   const [cityOrRegion, setCityOrRegion] = useState('Curitiba, PR');
   const [segment, setSegment] = useState<Establishment['segment']>('Supermercado');
+  const [volumes, setVolumes] = useState<Record<string, number>>({});
 
   const exportCsv = () => {
     audioEngine.playSuccess();
@@ -103,7 +115,7 @@ export const Management: React.FC<ManagementProps> = ({
           {resellers.map((r) => (
             <div
               key={r.id}
-              className="rounded-3xl border border-violet-500/20 bg-[#130f24] p-5 flex items-center justify-between"
+              className="rounded-3xl border border-violet-500/20 bg-[#130f24] p-5 flex items-center justify-between gap-4"
             >
               <div>
                 <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300 border border-emerald-500/30">
@@ -113,11 +125,24 @@ export const Management: React.FC<ManagementProps> = ({
                 <p className="text-xs text-slate-400">{r.region}</p>
                 <p className="mt-1 text-xs text-violet-300">{r.contact}</p>
               </div>
-              <div className="text-right">
-                <p className="font-display text-2xl font-black text-cyan-300 tabular-nums">
-                  {r.activeChannels.toLocaleString('pt-BR')}
-                </p>
-                <p className="text-[11px] text-slate-400">portas atribuídas</p>
+              <div className="flex flex-col items-end gap-2">
+                <div className="text-right">
+                  <p className="font-display text-2xl font-black text-cyan-300 tabular-nums">
+                    {r.activeChannels.toLocaleString('pt-BR')}
+                  </p>
+                  <p className="text-[11px] text-slate-400">portas atribuídas</p>
+                </div>
+                <button
+                  onClick={async () => {
+                    await onDeleteReseller(r.id);
+                    audioEngine.playClick();
+                    onToast('Revendedor removido.');
+                  }}
+                  className="rounded-lg border border-rose-500/25 bg-rose-500/10 p-1.5 text-rose-300 hover:bg-rose-500/20"
+                  title="Remover revendedor"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
               </div>
             </div>
           ))}
@@ -175,7 +200,7 @@ export const Management: React.FC<ManagementProps> = ({
               Estabelecimentos
             </h1>
             <p className="text-sm text-slate-400">
-              Gerencie sua rede de lojas, academias, farmácias e supermercados com organização e controle.
+              Gerencie sua rede de lojas, academias, farmácias e supermercados e abra a rádio de cada unidade em 1 clique.
             </p>
           </div>
           <button
@@ -207,35 +232,64 @@ export const Management: React.FC<ManagementProps> = ({
                 <th className="px-5 py-3.5">Revendedor</th>
                 <th className="px-5 py-3.5">Segmento</th>
                 <th className="px-5 py-3.5">Status</th>
+                <th className="px-5 py-3.5 text-right">Ações</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
-              {filtered.map((est) => (
-                <tr key={est.id} className="hover:bg-violet-500/10 transition">
-                  <td className="px-5 py-3.5">
-                    <div className="flex items-center gap-3">
-                      <img
-                        src={est.image}
-                        alt={est.name}
-                        className="h-10 w-10 rounded-xl object-cover border border-white/10"
-                      />
-                      <span className="font-bold text-white">{est.name}</span>
-                    </div>
-                  </td>
-                  <td className="px-5 py-3.5 text-slate-300">{est.city}</td>
-                  <td className="px-5 py-3.5 text-slate-300">{est.resellerName}</td>
-                  <td className="px-5 py-3.5">
-                    <span className="rounded-full bg-violet-500/15 px-2.5 py-1 text-xs font-semibold text-violet-200 border border-violet-500/25">
-                      {est.segment}
-                    </span>
-                  </td>
-                  <td className="px-5 py-3.5">
-                    <span className="rounded-full bg-emerald-500/15 px-2.5 py-1 text-xs font-bold text-emerald-300 border border-emerald-500/30">
-                      ● {est.status}
-                    </span>
-                  </td>
-                </tr>
-              ))}
+              {filtered.map((est) => {
+                const matchedCh = channels.find((c) => c.id === est.channelId) || channels[0];
+                return (
+                  <tr key={est.id} className="hover:bg-violet-500/10 transition">
+                    <td className="px-5 py-3.5">
+                      <div className="flex items-center gap-3">
+                        <img
+                          src={est.image}
+                          alt={est.name}
+                          className="h-10 w-10 rounded-xl object-cover border border-white/10"
+                        />
+                        <span className="font-bold text-white">{est.name}</span>
+                      </div>
+                    </td>
+                    <td className="px-5 py-3.5 text-slate-300">{est.city}</td>
+                    <td className="px-5 py-3.5 text-slate-300">{est.resellerName}</td>
+                    <td className="px-5 py-3.5">
+                      <span className="rounded-full bg-violet-500/15 px-2.5 py-1 text-xs font-semibold text-violet-200 border border-violet-500/25">
+                        {est.segment}
+                      </span>
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <span className="rounded-full bg-emerald-500/15 px-2.5 py-1 text-xs font-bold text-emerald-300 border border-emerald-500/30">
+                        ● {est.status}
+                      </span>
+                    </td>
+                    <td className="px-5 py-3.5 text-right">
+                      <div className="inline-flex items-center gap-1.5">
+                        {matchedCh && (
+                          <button
+                            onClick={() => onOpenStandalone(matchedCh)}
+                            className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-violet-500/30"
+                            title="Abrir rádio desta unidade"
+                          >
+                            <Play className="h-3 w-3" />
+                            Rádio
+                          </button>
+                        )}
+                        <button
+                          onClick={async () => {
+                            await onDeleteEstablishment(est.id);
+                            audioEngine.playClick();
+                            onToast('Estabelecimento removido.');
+                          }}
+                          className="rounded-lg border border-rose-500/25 bg-rose-500/10 p-1.5 text-rose-300 hover:bg-rose-500/20"
+                          title="Excluir estabelecimento"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -298,55 +352,95 @@ export const Management: React.FC<ManagementProps> = ({
             Dispositivos (Players)
           </h1>
           <p className="text-sm text-slate-400">
-            Controle remoto dos tablets, totens e players de áudio conectados nos pontos de venda.
+            Controle o volume remoto, sincronize e gere o QR Code para parear tablets ou TVs em cada loja.
           </p>
         </div>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {channels.map((ch) => (
-            <div
-              key={ch.id}
-              className="rounded-3xl border border-violet-500/20 bg-[#130f24] p-5 space-y-3"
-            >
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-xs font-bold text-cyan-300">
-                  PLAYER-{ch.portNumber}
-                </span>
-                <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300 border border-emerald-500/30">
-                  ● ONLINE · {ch.latencyMs}ms
-                </span>
+          {channels.map((ch) => {
+            const vol = volumes[ch.id] ?? 75;
+            return (
+              <div
+                key={ch.id}
+                className="rounded-3xl border border-violet-500/20 bg-[#130f24] p-5 space-y-3.5"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-xs font-bold text-cyan-300">
+                    PLAYER-{ch.portNumber}
+                  </span>
+                  <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300 border border-emerald-500/30">
+                    ● ONLINE · {ch.latencyMs}ms
+                  </span>
+                </div>
+                <div>
+                  <h3 className="font-display text-base font-bold text-white">{ch.name}</h3>
+                  <p className="text-xs text-slate-400">
+                    {ch.city} · {ch.bitrateKbps} kbps
+                  </p>
+                </div>
+
+                {/* Remote Volume Control */}
+                <div className="rounded-2xl border border-white/5 bg-black/30 px-3.5 py-2.5">
+                  <div className="flex items-center justify-between text-[11px] text-slate-400 mb-1.5">
+                    <span className="flex items-center gap-1.5">
+                      <Volume2 className="h-3.5 w-3.5 text-fuchsia-400" />
+                      Volume Remoto da Loja
+                    </span>
+                    <span className="font-bold text-white tabular-nums">{vol}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={vol}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      setVolumes((prev) => ({ ...prev, [ch.id]: val }));
+                    }}
+                    onMouseUp={() => onToast(`Volume de ${ch.name} ajustado para ${vol}%`)}
+                    className="h-1.5 w-full cursor-pointer accent-fuchsia-500"
+                  />
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 pt-1">
+                  <button
+                    onClick={() => {
+                      audioEngine.playSuccess();
+                      onToast(`Player ${ch.name} sincronizado com sucesso!`);
+                    }}
+                    className="flex items-center justify-center gap-1 rounded-xl border border-white/10 bg-white/5 py-2 text-xs font-bold text-slate-200 hover:bg-white/10"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5 text-cyan-300" />
+                    Sync
+                  </button>
+                  <button
+                    onClick={() => {
+                      audioEngine.playClick();
+                      onShareChannel(ch);
+                    }}
+                    className="flex items-center justify-center gap-1 rounded-xl border border-white/10 bg-white/5 py-2 text-xs font-bold text-emerald-200 hover:bg-white/10"
+                  >
+                    <QrCode className="h-3.5 w-3.5" />
+                    QR
+                  </button>
+                  <button
+                    onClick={() => onOpenStandalone(ch)}
+                    className="cdc-gradient flex items-center justify-center gap-1 rounded-xl py-2 text-xs font-bold text-white"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    Abrir
+                  </button>
+                </div>
               </div>
-              <div>
-                <h3 className="font-display text-base font-bold text-white">{ch.name}</h3>
-                <p className="text-xs text-slate-400">{ch.city} · {ch.bitrateKbps} kbps</p>
-              </div>
-              <div className="flex items-center gap-2 pt-1">
-                <button
-                  onClick={() => {
-                    audioEngine.playSuccess();
-                    onToast(`Player ${ch.name} sincronizado com sucesso!`);
-                  }}
-                  className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/5 py-2 text-xs font-bold text-slate-200 hover:bg-white/10"
-                >
-                  <RefreshCw className="h-3.5 w-3.5 text-cyan-300" />
-                  Sincronizar
-                </button>
-                <button
-                  onClick={() => onOpenStandalone(ch)}
-                  className="cdc-gradient flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold text-white"
-                >
-                  <ExternalLink className="h-3.5 w-3.5" />
-                  Abrir Tela
-                </button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     );
   }
 
-  // Reports Mode
+  // Reports Mode with Visual Bar Chart + Print/PDF + CSV
+  const maxReach = Math.max(1, ...commercials.map((c) => c.audienceReach));
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -356,19 +450,63 @@ export const Management: React.FC<ManagementProps> = ({
             Relatórios & Prova de Exibição
           </h1>
           <p className="text-sm text-slate-400">
-            Exporte comprovantes de inserções comerciais e audiência para enviar diretamente aos seus clientes.
+            Exporte ou imprima comprovantes de veiculação comercial para enviar diretamente aos seus anunciantes.
           </p>
         </div>
 
-        <button
-          onClick={exportCsv}
-          className="cdc-gradient cdc-glow-violet flex items-center gap-2 rounded-2xl px-5 py-3 text-xs font-bold text-white shadow-xl"
-        >
-          <Download className="h-4 w-4" />
-          Exportar CSV Comercial
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            onClick={() => {
+              audioEngine.playClick();
+              window.print();
+            }}
+            className="flex items-center gap-2 rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-xs font-bold text-white hover:bg-white/15"
+          >
+            <Printer className="h-4 w-4 text-cyan-300" />
+            Imprimir / PDF
+          </button>
+
+          <button
+            onClick={exportCsv}
+            className="cdc-gradient cdc-glow-violet flex items-center gap-2 rounded-2xl px-5 py-3 text-xs font-bold text-white shadow-xl"
+          >
+            <Download className="h-4 w-4" />
+            Exportar CSV Comercial
+          </button>
+        </div>
       </div>
 
+      {/* Visual Comparison Chart */}
+      <div className="rounded-3xl border border-violet-500/20 bg-[#130f24] p-6">
+        <h2 className="font-display text-base font-bold text-white">
+          Comparativo de Alcance por Campanha (Pessoas Impactadas)
+        </h2>
+        <div className="mt-4 space-y-3.5">
+          {commercials.map((c) => {
+            const pct = Math.max(8, Math.round((c.audienceReach / maxReach) * 100));
+            return (
+              <div key={c.id}>
+                <div className="mb-1 flex items-center justify-between text-xs">
+                  <span className="font-bold text-white">
+                    {c.title} <span className="font-normal text-slate-400">({c.clientName})</span>
+                  </span>
+                  <span className="font-black tabular-nums text-emerald-300">
+                    {c.audienceReach.toLocaleString('pt-BR')} pessoas
+                  </span>
+                </div>
+                <div className="h-3 w-full overflow-hidden rounded-full bg-white/10">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-violet-500 via-fuchsia-500 to-cyan-400 transition-all duration-500"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Detailed Proof-of-Play Table */}
       <div className="overflow-x-auto rounded-3xl border border-violet-500/20 bg-[#130f24]">
         <table className="w-full text-left text-sm">
           <thead>

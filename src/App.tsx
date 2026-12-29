@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { X, Sparkles } from 'lucide-react';
 import { Layout } from './components/Layout';
 import { MasterPlayerBar } from './components/MasterPlayerBar';
+import { ShareChannelModal } from './components/ShareChannelModal';
 import { Dashboard } from './pages/Dashboard';
 import { RealtimeOps } from './pages/RealtimeOps';
 import { Channels10k } from './pages/Channels10k';
@@ -67,6 +68,7 @@ export function App() {
   const [activeChannel, setActiveChannel] = useState<RadioChannel>(FALLBACK_CHANNEL);
   const [isPlaying, setIsPlaying] = useState(false);
   const [standaloneChannel, setStandaloneChannel] = useState<RadioChannel | null>(null);
+  const [shareChannel, setShareChannel] = useState<RadioChannel | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const [showNewChannelModal, setShowNewChannelModal] = useState(false);
@@ -162,7 +164,7 @@ export function App() {
     }
   }, []);
 
-  // Live SSE when local API is running, or seamless local live ticker on static cloud hosting!
+  // Live SSE when local API is running, or seamless local live ticker on static cloud hosting
   useEffect(() => {
     let fallbackTimer: number | null = null;
     const startLocalTicker = () => {
@@ -232,6 +234,22 @@ export function App() {
     showToast(`Link copiado: ${url}`);
   };
 
+  const handleBoostCommercial = (id: string) => {
+    setCommercials((prev) =>
+      prev.map((c) =>
+        c.id === id
+          ? { ...c, playsCount: c.playsCount + 1, audienceReach: c.audienceReach + 185 }
+          : c
+      )
+    );
+    const found = localStore.state.commercials.find((c) => c.id === id);
+    if (found) {
+      found.playsCount += 1;
+      found.audienceReach += 185;
+      localStore.save();
+    }
+  };
+
   const handleCreateChannel = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newChName.trim()) return;
@@ -283,6 +301,7 @@ export function App() {
           image: created.image,
           status: 'Online',
         });
+        localStore.seedScheduleForChannel(created.id);
         localStore.rebuildPool(localStore.state.portScaleTarget + 1);
         localStore.save();
         return created;
@@ -292,7 +311,7 @@ export function App() {
     setNewChName('');
     setShowNewChannelModal(false);
     await loadAll();
-    showToast('Novo canal criado e colocado NO AR!');
+    showToast('Novo canal criado com grade pronta e colocado NO AR!');
   };
 
   if (standaloneChannel) {
@@ -322,7 +341,7 @@ export function App() {
         globalSearch={globalSearch}
         onGlobalSearchChange={(v) => {
           setGlobalSearch(v);
-          if (v.trim() && activeTab === 'dashboard') setActiveTab('channels');
+          if (v.trim() && activeTab !== 'channels') setActiveTab('channels');
         }}
         totalPorts={overview?.totalPorts ?? 10000}
         totalListeners={overview?.totalListeners ?? 764000}
@@ -338,11 +357,10 @@ export function App() {
             activeChannel={activeChannel}
             isPlaying={isPlaying}
             onPlayChannel={handlePlayChannel}
-            onCopyLink={handleCopyLink}
+            onShareChannel={(ch) => setShareChannel(ch)}
             onOpenStandalone={(ch) => setStandaloneChannel(ch)}
-            onGoToStudio={() => setActiveTab('studio')}
+            onGoToTab={setActiveTab}
             onNewChannel={() => setShowNewChannelModal(true)}
-            onGoToCommercials={() => setActiveTab('commercials')}
           />
         )}
 
@@ -365,6 +383,7 @@ export function App() {
             activeChannel={activeChannel}
             isPlaying={isPlaying}
             totalPorts={overview?.totalPorts ?? 10000}
+            externalSearch={globalSearch}
             onPlayChannel={handlePlayChannel}
             onToggleChannelStatus={async (ch) => {
               await fetchWithFallback(
@@ -382,7 +401,7 @@ export function App() {
               audioEngine.playClick();
               await loadAll();
             }}
-            onCopyLink={handleCopyLink}
+            onShareChannel={(ch) => setShareChannel(ch)}
             onOpenStandalone={(ch) => setStandaloneChannel(ch)}
             onNewChannel={() => setShowNewChannelModal(true)}
             onScalePool={async (target) => {
@@ -452,6 +471,25 @@ export function App() {
                   localStore.state.schedule.push(created);
                   localStore.save();
                   return created;
+                }
+              );
+              await loadAll();
+            }}
+            onUpdateBlock={async (id, data) => {
+              await fetchWithFallback(
+                `/api/schedule/${id}`,
+                {
+                  method: 'PATCH',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(data),
+                },
+                () => {
+                  const found = localStore.state.schedule.find((s) => s.id === id);
+                  if (found) {
+                    Object.assign(found, data);
+                    localStore.save();
+                  }
+                  return found;
                 }
               );
               await loadAll();
@@ -532,6 +570,29 @@ export function App() {
               );
               await loadAll();
             }}
+            onToggleCommercial={async (id) => {
+              await fetchWithFallback(
+                `/api/commercials/${id}`,
+                { method: 'PATCH' },
+                () => {
+                  const found = localStore.state.commercials.find((c) => c.id === id);
+                  if (found) {
+                    found.status = found.status === 'Vigente' ? 'Pausado' : 'Vigente';
+                    localStore.save();
+                  }
+                  return found;
+                }
+              );
+              await loadAll();
+            }}
+            onDeleteCommercial={async (id) => {
+              await fetchWithFallback(`/api/commercials/${id}`, { method: 'DELETE' }, () => {
+                localStore.state.commercials = localStore.state.commercials.filter((c) => c.id !== id);
+                localStore.save();
+                return { ok: true };
+              });
+              await loadAll();
+            }}
             onAddOffer={async (item) => {
               await fetchWithFallback(
                 '/api/offers',
@@ -558,6 +619,14 @@ export function App() {
               );
               await loadAll();
             }}
+            onDeleteOffer={async (id) => {
+              await fetchWithFallback(`/api/offers/${id}`, { method: 'DELETE' }, () => {
+                localStore.state.offers = localStore.state.offers.filter((o) => o.id !== id);
+                localStore.save();
+                return { ok: true };
+              });
+              await loadAll();
+            }}
             onAddJingle={async (item) => {
               await fetchWithFallback(
                 '/api/jingles',
@@ -582,6 +651,15 @@ export function App() {
               );
               await loadAll();
             }}
+            onDeleteJingle={async (id) => {
+              await fetchWithFallback(`/api/jingles/${id}`, { method: 'DELETE' }, () => {
+                localStore.state.jingles = localStore.state.jingles.filter((j) => j.id !== id);
+                localStore.save();
+                return { ok: true };
+              });
+              await loadAll();
+            }}
+            onBoostCommercial={handleBoostCommercial}
             onToast={showToast}
           />
         )}
@@ -620,6 +698,14 @@ export function App() {
               );
               await loadAll();
             }}
+            onDeleteReseller={async (id) => {
+              await fetchWithFallback(`/api/resellers/${id}`, { method: 'DELETE' }, () => {
+                localStore.state.resellers = localStore.state.resellers.filter((r) => r.id !== id);
+                localStore.save();
+                return { ok: true };
+              });
+              await loadAll();
+            }}
             onAddEstablishment={async (data) => {
               await fetchWithFallback(
                 '/api/establishments',
@@ -648,7 +734,16 @@ export function App() {
               );
               await loadAll();
             }}
+            onDeleteEstablishment={async (id) => {
+              await fetchWithFallback(`/api/establishments/${id}`, { method: 'DELETE' }, () => {
+                localStore.state.establishments = localStore.state.establishments.filter((e) => e.id !== id);
+                localStore.save();
+                return { ok: true };
+              });
+              await loadAll();
+            }}
             onOpenStandalone={(ch) => setStandaloneChannel(ch)}
+            onShareChannel={(ch) => setShareChannel(ch)}
             onToast={showToast}
           />
         )}
@@ -663,6 +758,15 @@ export function App() {
         onOpenStandalone={(ch) => setStandaloneChannel(ch)}
       />
 
+      {/* QR Code & WhatsApp Share Modal */}
+      <ShareChannelModal
+        channel={shareChannel}
+        onClose={() => setShareChannel(null)}
+        onCopyLink={handleCopyLink}
+        onOpenStandalone={(ch) => setStandaloneChannel(ch)}
+      />
+
+      {/* Quick New Channel Modal */}
       {showNewChannelModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
           <form
@@ -683,7 +787,7 @@ export function App() {
               </button>
             </div>
             <p className="text-xs text-slate-400">
-              O sistema gera automaticamente uma nova porta operacional e o link exclusivo do player.
+              O sistema gera automaticamente a nova porta, a grade semanal pronta e o QR Code / link exclusivo da loja.
             </p>
             <input
               type="text"
