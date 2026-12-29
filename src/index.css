@@ -1,0 +1,75 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --cdc-bg: #08060f;
+    --cdc-surface: #110d1f;
+    --cdc-card: #161128;
+    --cdc-border: rgba(139, 92, 246, 0.18);
+  }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: #08060f;
+    color: #f8fafc;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+  }
+}
+
+/* Custom sleek scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(15, 11, 28, 0.6);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(139, 92, 246, 0.35);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(217, 70, 239, 0.6);
+}
+
+/* Hide scrollbar for horizontal tablet carousels */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* CDC Neon Glow Utilities */
+.cdc-gradient {
+  background: linear-gradient(135deg, #7c3aed 0%, #c026d3 52%, #ec4899 100%);
+}
+.cdc-gradient-soft {
+  background: linear-gradient(135deg, rgba(124, 58, 237, 0.22) 0%, rgba(192, 38, 211, 0.16) 50%, rgba(236, 72, 153, 0.12) 100%);
+}
+.cdc-glass {
+  background: rgba(18, 13, 33, 0.78);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(167, 139, 250, 0.16);
+}
+.cdc-glow-violet {
+  box-shadow: 0 0 32px -6px rgba(168, 85, 247, 0.42);
+}
+.cdc-glow-emerald {
+  box-shadow: 0 0 24px -4px rgba(16, 185, 129, 0.38);
+}
+
+@keyframes pulse-eq {
+  0%, 100% { transform: scaleY(0.28); }
+  50% { transform: scaleY(1); }
+}
+.eq-bar {
+  animation: pulse-eq 0.9s ease-in-out infinite;
+  transform-origin: bottom;
+}
