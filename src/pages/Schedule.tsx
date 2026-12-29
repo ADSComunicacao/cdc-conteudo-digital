@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CalendarClock, Plus, Trash2, Copy, Clock, X } from 'lucide-react';
+import { CalendarClock, Plus, Trash2, Copy, Clock, X, Pencil, Play } from 'lucide-react';
 import { audioEngine } from '../engine/audioEngine';
 import type { BlockType, DayOfWeek, RadioChannel, ScheduleBlock } from '../types/cdc';
 
@@ -7,6 +7,7 @@ interface ScheduleProps {
   channels: RadioChannel[];
   schedule: ScheduleBlock[];
   onAddBlock: (block: Omit<ScheduleBlock, 'id'>) => Promise<void>;
+  onUpdateBlock: (id: string, data: Partial<ScheduleBlock>) => Promise<void>;
   onDeleteBlock: (id: string) => Promise<void>;
   onCopyDay: (channelId: string, fromDay: DayOfWeek, toDay: DayOfWeek) => Promise<void>;
   onToast: (msg: string) => void;
@@ -26,6 +27,7 @@ export const Schedule: React.FC<ScheduleProps> = ({
   channels,
   schedule,
   onAddBlock,
+  onUpdateBlock,
   onDeleteBlock,
   onCopyDay,
   onToast,
@@ -35,7 +37,8 @@ export const Schedule: React.FC<ScheduleProps> = ({
   );
   const [selectedDay, setSelectedDay] = useState<DayOfWeek>('Segunda');
   const [copyTargetDay, setCopyTargetDay] = useState<DayOfWeek>('Terça');
-  const [showAdd, setShowAdd] = useState(false);
+  const [showModal, setShowModal] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   const [newTime, setNewTime] = useState('16:00');
   const [newTitle, setNewTitle] = useState('');
@@ -48,26 +51,53 @@ export const Schedule: React.FC<ScheduleProps> = ({
 
   const currentChannel = channels.find((c) => c.id === selectedChannelId) || channels[0];
 
+  const openAdd = () => {
+    setEditingId(null);
+    setNewTime('16:00');
+    setNewTitle('');
+    setNewType('BLOCO COMERCIAL');
+    setNewDuration(15);
+    setShowModal(true);
+  };
+
+  const openEdit = (block: ScheduleBlock) => {
+    audioEngine.playClick();
+    setEditingId(block.id);
+    setNewTime(block.time);
+    setNewTitle(block.title);
+    setNewType(block.type);
+    setNewDuration(block.durationMin);
+    setShowModal(true);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTitle.trim()) return;
-    await onAddBlock({
-      channelId: selectedChannelId,
-      day: selectedDay,
-      time: newTime,
-      title: newTitle.trim(),
-      type: newType,
-      durationMin: newDuration,
-    });
+    if (editingId) {
+      await onUpdateBlock(editingId, {
+        time: newTime,
+        title: newTitle.trim(),
+        type: newType,
+        durationMin: newDuration,
+      });
+      onToast(`Bloco "${newTitle}" atualizado!`);
+    } else {
+      await onAddBlock({
+        channelId: selectedChannelId,
+        day: selectedDay,
+        time: newTime,
+        title: newTitle.trim(),
+        type: newType,
+        durationMin: newDuration,
+      });
+      onToast(`Bloco "${newTitle}" adicionado às ${newTime}!`);
+    }
     audioEngine.playSuccess();
-    setNewTitle('');
-    setShowAdd(false);
-    onToast(`Bloco "${newTitle}" adicionado às ${newTime}!`);
+    setShowModal(false);
   };
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="font-display text-2xl font-extrabold text-white sm:text-3xl flex items-center gap-2.5">
@@ -75,14 +105,14 @@ export const Schedule: React.FC<ScheduleProps> = ({
             Grade de Programação
           </h1>
           <p className="text-sm text-slate-400">
-            Organize horários de músicas, jingles, blocos comerciais e entradas ao vivo de forma simples.
+            Organize os horários de músicas, jingles e comerciais de cada loja. Toque em qualquer bloco para testar ou editar.
           </p>
         </div>
 
         <button
           onClick={() => {
             audioEngine.playClick();
-            setShowAdd(true);
+            openAdd();
           }}
           className="cdc-gradient cdc-glow-violet flex items-center justify-center gap-2 rounded-2xl px-5 py-3 text-xs font-bold text-white shadow-xl transition hover:brightness-110"
         >
@@ -93,7 +123,7 @@ export const Schedule: React.FC<ScheduleProps> = ({
 
       {/* Swipeable Channel Pills */}
       <div className="no-scrollbar flex gap-2.5 overflow-x-auto pb-1">
-        {channels.slice(0, 7).map((ch) => {
+        {channels.map((ch) => {
           const active = ch.id === selectedChannelId;
           return (
             <button
@@ -177,7 +207,6 @@ export const Schedule: React.FC<ScheduleProps> = ({
           </div>
         </div>
 
-        {/* Schedule List */}
         <div className="space-y-2.5">
           {dayBlocks.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-white/15 py-10 text-center text-sm text-slate-500">
@@ -193,7 +222,21 @@ export const Schedule: React.FC<ScheduleProps> = ({
                     : 'border-white/10 bg-[#0d0a1a] hover:border-violet-500/35'
                 }`}
               >
-                <div className="flex items-center gap-4 min-w-0">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <button
+                    onClick={() => {
+                      audioEngine.speakAnnouncement(
+                        `Entrando no ar: ${block.title}, em ${currentChannel?.name || 'sua rádio'}.`,
+                        'clara'
+                      );
+                      onToast(`Testando bloco "${block.title}" ao vivo!`);
+                    }}
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-500/20 text-violet-200 transition hover:bg-fuchsia-500/30"
+                    title="Ouvir prévia deste bloco"
+                  >
+                    <Play className="h-4 w-4 fill-current" />
+                  </button>
+
                   <div className="flex items-center gap-1.5 rounded-xl bg-white/5 px-3 py-1.5 font-mono text-sm font-bold text-violet-300">
                     <Clock className="h-3.5 w-3.5" />
                     {block.time}
@@ -212,12 +255,20 @@ export const Schedule: React.FC<ScheduleProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2">
                   <span
                     className={`rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${BADGE_STYLE[block.type]}`}
                   >
                     {block.type}
                   </span>
+
+                  <button
+                    onClick={() => openEdit(block)}
+                    className="flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-semibold text-slate-200 hover:bg-white/10"
+                  >
+                    <Pencil className="h-3.5 w-3.5 text-cyan-300" />
+                    Editar
+                  </button>
 
                   <button
                     onClick={async () => {
@@ -255,18 +306,20 @@ export const Schedule: React.FC<ScheduleProps> = ({
         </div>
       </div>
 
-      {/* Add Block Modal */}
-      {showAdd && (
+      {/* Add / Edit Modal */}
+      {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
           <form
             onSubmit={handleSubmit}
             className="w-full max-w-md rounded-3xl border border-violet-500/30 bg-[#130e24] p-6 shadow-2xl space-y-4"
           >
             <div className="flex items-center justify-between">
-              <h3 className="font-display text-lg font-bold text-white">Novo bloco na grade</h3>
+              <h3 className="font-display text-lg font-bold text-white">
+                {editingId ? 'Editar bloco da grade' : 'Novo bloco na grade'}
+              </h3>
               <button
                 type="button"
-                onClick={() => setShowAdd(false)}
+                onClick={() => setShowModal(false)}
                 className="rounded-full bg-white/10 p-1.5 text-slate-300"
               >
                 <X className="h-4 w-4" />
@@ -328,7 +381,7 @@ export const Schedule: React.FC<ScheduleProps> = ({
               type="submit"
               className="cdc-gradient w-full rounded-2xl py-3 text-sm font-bold text-white shadow-lg"
             >
-              Salvar na grade de {selectedDay}
+              {editingId ? 'Salvar alterações' : `Salvar na grade de ${selectedDay}`}
             </button>
           </form>
         </div>

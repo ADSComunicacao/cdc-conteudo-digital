@@ -279,7 +279,7 @@ function createDefaultState(): DatabaseState {
 
   const days: DayOfWeek[] = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
   const schedule: ScheduleBlock[] = [];
-  for (const ch of featuredChannels.slice(0, 4)) {
+  for (const ch of featuredChannels) {
     for (const day of days) {
       defaultDayBlocks.forEach((b, i) => {
         schedule.push({

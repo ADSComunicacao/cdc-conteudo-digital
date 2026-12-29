@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   LayoutDashboard,
   Activity,
@@ -234,8 +235,19 @@ export const Layout: React.FC<LayoutProps> = ({
         </aside>
 
         {/* Main Content */}
-        <main className="flex-1 min-w-0 px-4 py-6 pb-40 sm:px-6 lg:px-8 lg:pb-36">
-          <div className="mx-auto max-w-[1400px]">{children}</div>
+        <main className="flex-1 min-w-0 px-4 py-6 pb-48 sm:px-6 lg:px-8 lg:pb-36">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeTab}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.18, ease: 'easeOut' }}
+              className="mx-auto max-w-[1400px]"
+            >
+              {children}
+            </motion.div>
+          </AnimatePresence>
 
           {/* Persistent Content Footer */}
           <footer className="mx-auto mt-12 flex max-w-[1400px] flex-col items-center justify-between gap-2 border-t border-white/10 pt-6 text-xs text-slate-500 sm:flex-row">
@@ -246,7 +258,7 @@ export const Layout: React.FC<LayoutProps> = ({
       </div>
 
       {/* Floating Modern Action Buttons (Tablet/iFood style FABs) */}
-      <div className="fixed bottom-24 right-4 z-30 flex flex-col gap-2.5 sm:bottom-28 sm:right-6">
+      <div className="fixed bottom-36 right-4 z-30 flex flex-col gap-2.5 lg:bottom-28 lg:right-6">
         <button
           onClick={() => {
             audioEngine.playClick();

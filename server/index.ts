@@ -305,6 +305,20 @@ app.post('/api/schedule', (req, res) => {
   res.status(201).json(block);
 });
 
+app.patch('/api/schedule/:id', (req, res) => {
+  const item = store.state.schedule.find((s) => s.id === req.params.id);
+  if (!item) {
+    res.status(404).json({ error: 'Bloco não encontrado' });
+    return;
+  }
+  if (req.body?.time) item.time = req.body.time;
+  if (req.body?.title) item.title = req.body.title;
+  if (req.body?.type) item.type = req.body.type;
+  if (req.body?.durationMin) item.durationMin = Number(req.body.durationMin);
+  store.save();
+  res.json(item);
+});
+
 app.delete('/api/schedule/:id', (req, res) => {
   store.state.schedule = store.state.schedule.filter((s) => s.id !== req.params.id);
   store.save();
@@ -391,6 +405,47 @@ app.post('/api/jingles', (req, res) => {
   store.state.jingles.unshift(item);
   store.save();
   res.status(201).json(item);
+});
+
+app.patch('/api/commercials/:id', (req, res) => {
+  const item = store.state.commercials.find((c) => c.id === req.params.id);
+  if (!item) {
+    res.status(404).json({ error: 'Campanha não encontrada' });
+    return;
+  }
+  item.status = req.body?.status || (item.status === 'Vigente' ? 'Pausado' : 'Vigente');
+  store.save();
+  res.json(item);
+});
+
+app.delete('/api/commercials/:id', (req, res) => {
+  store.state.commercials = store.state.commercials.filter((c) => c.id !== req.params.id);
+  store.save();
+  res.json({ ok: true });
+});
+
+app.delete('/api/offers/:id', (req, res) => {
+  store.state.offers = store.state.offers.filter((o) => o.id !== req.params.id);
+  store.save();
+  res.json({ ok: true });
+});
+
+app.delete('/api/jingles/:id', (req, res) => {
+  store.state.jingles = store.state.jingles.filter((j) => j.id !== req.params.id);
+  store.save();
+  res.json({ ok: true });
+});
+
+app.delete('/api/resellers/:id', (req, res) => {
+  store.state.resellers = store.state.resellers.filter((r) => r.id !== req.params.id);
+  store.save();
+  res.json({ ok: true });
+});
+
+app.delete('/api/establishments/:id', (req, res) => {
+  store.state.establishments = store.state.establishments.filter((e) => e.id !== req.params.id);
+  store.save();
+  res.json({ ok: true });
 });
 
 // Studio Calls
