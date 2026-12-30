@@ -647,8 +647,38 @@ class LocalCDCStore {
 
 export const localStore = new LocalCDCStore();
 
+export const UNAUTH_EVENT = 'cdc:unauthenticated';
+
+let backendActive = false;
+
+export function isBackendActive(): boolean {
+  return backendActive;
+}
+
+export function setBackendActive(value: boolean): void {
+  backendActive = value;
+}
+
+export class UnauthenticatedError extends Error {
+  constructor(message = 'Não autenticado') {
+    super(message);
+    this.name = 'UnauthenticatedError';
+  }
+}
+
+export function isUnauthenticatedError(err: unknown): boolean {
+  return err instanceof UnauthenticatedError || (err instanceof Error && err.name === 'UnauthenticatedError');
+}
+
+function notifyUnauthenticated() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(UNAUTH_EVENT));
+  }
+}
+
 /**
  * Helper: tries live Express API when running locally; seamlessly uses localStore on GitHub Pages / static hosting.
+ * When the backend is active, HTTP 401 is never masked with local data.
  */
 export async function fetchWithFallback<T>(
   url: string,
@@ -656,13 +686,22 @@ export async function fetchWithFallback<T>(
   fallback: () => T
 ): Promise<T> {
   try {
-    const res = await fetch(url, options);
+    const res = await fetch(url, {
+      ...options,
+      credentials: 'include',
+    });
+    backendActive = true;
     const contentType = res.headers.get('content-type') || '';
+    if (res.status === 401) {
+      notifyUnauthenticated();
+      throw new UnauthenticatedError();
+    }
     if (!res.ok || !contentType.includes('application/json')) {
       return fallback();
     }
     return (await res.json()) as T;
-  } catch {
+  } catch (err) {
+    if (isUnauthenticatedError(err)) throw err;
     return fallback();
   }
 }

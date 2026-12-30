@@ -19,6 +19,7 @@ import {
   X,
   Sparkles,
   Grid,
+  LogOut,
 } from 'lucide-react';
 import { CDCLogo } from './CDCLogo';
 import { audioEngine } from '../engine/audioEngine';
@@ -32,6 +33,9 @@ interface LayoutProps {
   totalPorts: number;
   totalListeners: number;
   onQuickNewChannel: () => void;
+  userName?: string;
+  userRole?: string;
+  onLogout?: () => void;
   children: React.ReactNode;
 }
 
@@ -81,6 +85,9 @@ export const Layout: React.FC<LayoutProps> = ({
   totalPorts,
   totalListeners,
   onQuickNewChannel,
+  userName,
+  userRole,
+  onLogout,
   children,
 }) => {
   const [sfxOn, setSfxOn] = useState(true);
@@ -164,13 +171,27 @@ export const Layout: React.FC<LayoutProps> = ({
 
             <div className="hidden items-center gap-2.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 sm:flex">
               <div className="flex h-7 w-7 items-center justify-center rounded-lg cdc-gradient text-xs font-black">
-                CDC
+                {(userName || 'CDC').slice(0, 2).toUpperCase()}
               </div>
               <div className="leading-tight">
-                <p className="text-xs font-bold text-white">Administrador</p>
-                <p className="text-[10px] text-emerald-400">Operacional</p>
+                <p className="text-xs font-bold text-white">{userName || 'Administrador'}</p>
+                <p className="text-[10px] text-emerald-400">{userRole || 'Operacional'}</p>
               </div>
             </div>
+
+            {onLogout && (
+              <button
+                onClick={() => {
+                  audioEngine.playClick();
+                  onLogout();
+                }}
+                className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-slate-200 transition hover:bg-white/10 hover:text-white"
+                title="Sair do sistema"
+              >
+                <LogOut className="h-4 w-4 text-fuchsia-300" />
+                <span>Sair</span>
+              </button>
+            )}
           </div>
         </div>
       </header>

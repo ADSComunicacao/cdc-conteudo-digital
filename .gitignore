@@ -3,3 +3,5 @@ dist
 server/data/cdc-db.json
 .DS_Store
 *.log
+.env
+.env.local

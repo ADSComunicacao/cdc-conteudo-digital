@@ -11,6 +11,7 @@ import type {
   ScheduleBlock,
   StudioCall,
 } from '../src/types/cdc';
+import { queuePersistAppState } from './db';
 
 const DATA_FILE = path.resolve(process.cwd(), 'server/data/cdc-db.json');
 
@@ -79,7 +80,7 @@ const BLOCKS = [
   'Bloco comercial noite',
 ];
 
-function createDefaultState(): DatabaseState {
+export function createDefaultState(): DatabaseState {
   const resellers: Reseller[] = [
     {
       id: 'rev-sul',
@@ -474,8 +475,14 @@ export class CDCStore {
     return seeded;
   }
 
+  public replaceState(next: DatabaseState): void {
+    this.state = next;
+    this.rebuildPortPool(this.state.portScaleTarget || this.state.featuredChannels.length);
+  }
+
   public save(): void {
     this.saveState(this.state);
+    void queuePersistAppState(this.state);
   }
 
   private saveState(data: DatabaseState): void {
