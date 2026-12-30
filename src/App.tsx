@@ -11,8 +11,16 @@ import { Schedule } from './pages/Schedule';
 import { Commercials } from './pages/Commercials';
 import { Management } from './pages/Management';
 import { StandalonePlayer } from './pages/StandalonePlayer';
+import { LoginPage, type AuthUser } from './pages/LoginPage';
+import { CDCLogo } from './components/CDCLogo';
 import { audioEngine } from './engine/audioEngine';
-import { fetchWithFallback, localStore } from './engine/localApi';
+import {
+  fetchWithFallback,
+  isUnauthenticatedError,
+  localStore,
+  setBackendActive,
+  UNAUTH_EVENT,
+} from './engine/localApi';
 import type {
   CommercialBlock,
   DayOfWeek,
@@ -50,7 +58,19 @@ const FALLBACK_CHANNEL: RadioChannel = {
   featured: true,
 };
 
+function getPublicPlayerSlug(): string | null {
+  const params = new URLSearchParams(window.location.search);
+  return params.get('channel') || params.get('player');
+}
+
 export function App() {
+  const publicPlayerSlug = getPublicPlayerSlug();
+  const isPublicPlayer = Boolean(publicPlayerSlug);
+
+  const [authStatus, setAuthStatus] = useState<'checking' | 'authenticated' | 'unauthenticated' | 'offline'>(
+    isPublicPlayer ? 'offline' : 'checking'
+  );
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
   const [globalSearch, setGlobalSearch] = useState('');
   const [selectedReseller, setSelectedReseller] = useState('all');
@@ -144,28 +164,94 @@ export function App() {
     setStudioCalls(calls || []);
   };
 
-  useEffect(() => {
-    loadAll(selectedReseller);
-  }, [selectedReseller]);
+  const canUsePanel = authStatus === 'authenticated' || authStatus === 'offline';
 
-  // Direct standalone player link (?player=<slug>)
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const slug = params.get('player');
-    if (slug) {
-      fetchWithFallback(`/api/ports/${encodeURIComponent(slug)}`, undefined, () =>
-        localStore.getPortByKey(slug) || null
-      ).then((ch) => {
+    const onUnauth = () => {
+      setAuthUser(null);
+      setAuthStatus('unauthenticated');
+    };
+    const onReject = (event: PromiseRejectionEvent) => {
+      if (isUnauthenticatedError(event.reason)) event.preventDefault();
+    };
+    window.addEventListener(UNAUTH_EVENT, onUnauth);
+    window.addEventListener('unhandledrejection', onReject);
+    return () => {
+      window.removeEventListener(UNAUTH_EVENT, onUnauth);
+      window.removeEventListener('unhandledrejection', onReject);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (isPublicPlayer) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const health = await fetch('/api/health', { credentials: 'include' });
+        const healthType = health.headers.get('content-type') || '';
+        if (!health.ok || !healthType.includes('application/json')) {
+          if (!cancelled) {
+            setBackendActive(false);
+            setAuthStatus('offline');
+          }
+          return;
+        }
+        setBackendActive(true);
+        const me = await fetch('/api/auth/me', { credentials: 'include' });
+        if (cancelled) return;
+        if (me.ok) {
+          const data = (await me.json()) as { user?: AuthUser };
+          if (data.user) {
+            setAuthUser(data.user);
+            setAuthStatus('authenticated');
+            return;
+          }
+        }
+        setAuthStatus('unauthenticated');
+      } catch {
+        if (!cancelled) {
+          setBackendActive(false);
+          setAuthStatus('offline');
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isPublicPlayer]);
+
+  useEffect(() => {
+    if (!canUsePanel || isPublicPlayer) return;
+    loadAll(selectedReseller).catch((err) => {
+      if (isUnauthenticatedError(err)) {
+        setAuthUser(null);
+        setAuthStatus('unauthenticated');
+      }
+    });
+  }, [selectedReseller, canUsePanel, isPublicPlayer]);
+
+  // Direct standalone player link (?player=<slug> or ?channel=<slug>)
+  useEffect(() => {
+    const slug = publicPlayerSlug;
+    if (!slug) return;
+    const endpoint = isPublicPlayer
+      ? `/api/public/player/${encodeURIComponent(slug)}`
+      : `/api/ports/${encodeURIComponent(slug)}`;
+    fetchWithFallback(endpoint, undefined, () => localStore.getPortByKey(slug) || null)
+      .then((ch) => {
         if (ch) {
           setActiveChannel(ch);
           setStandaloneChannel(ch);
         }
+      })
+      .catch(() => {
+        // public player keeps a local fallback; auth errors are handled by the panel gate
       });
-    }
-  }, []);
+  }, [publicPlayerSlug, isPublicPlayer]);
 
   // Live SSE when local API is running, or seamless local live ticker on static cloud hosting
   useEffect(() => {
+    if (!canUsePanel || isPublicPlayer) return;
     let fallbackTimer: number | null = null;
     const startLocalTicker = () => {
       if (fallbackTimer !== null) return;
@@ -176,7 +262,7 @@ export function App() {
 
     let es: EventSource | null = null;
     try {
-      es = new EventSource('/api/events');
+      es = new EventSource('/api/events', { withCredentials: true });
       es.onmessage = (event) => {
         try {
           applyTick(JSON.parse(event.data) as LiveTickPayload);
@@ -186,7 +272,20 @@ export function App() {
       };
       es.onerror = () => {
         es?.close();
-        startLocalTicker();
+        void (async () => {
+          if (authStatus === 'authenticated') {
+            try {
+              const me = await fetch('/api/auth/me', { credentials: 'include' });
+              if (me.status === 401) {
+                window.dispatchEvent(new CustomEvent(UNAUTH_EVENT));
+                return;
+              }
+            } catch {
+              // keep going to local ticker if the session check itself fails
+            }
+          }
+          startLocalTicker();
+        })();
       };
     } catch {
       startLocalTicker();
@@ -196,7 +295,7 @@ export function App() {
       es?.close();
       if (fallbackTimer !== null) clearInterval(fallbackTimer);
     };
-  }, []);
+  }, [canUsePanel, isPublicPlayer, authStatus]);
 
   const handlePlayChannel = (ch: RadioChannel) => {
     if (activeChannel.id === ch.id && isPlaying) {
@@ -314,6 +413,47 @@ export function App() {
     showToast('Novo canal criado com grade pronta e colocado NO AR!');
   };
 
+  const handleLogout = async () => {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+    } catch {
+      // ignore network errors on logout
+    }
+    setAuthUser(null);
+    setAuthStatus('unauthenticated');
+  };
+
+  if (authStatus === 'checking') {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#07050e] text-white">
+        <CDCLogo />
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-fuchsia-400/30 border-t-cyan-300" />
+        <p className="text-xs font-semibold text-slate-400">Carregando CDC Conteúdo Digital...</p>
+      </div>
+    );
+  }
+
+  if (!isPublicPlayer && authStatus === 'unauthenticated') {
+    return (
+      <LoginPage
+        onSuccess={(user) => {
+          setAuthUser(user);
+          setAuthStatus('authenticated');
+        }}
+      />
+    );
+  }
+
+  if (isPublicPlayer && !standaloneChannel) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#07050e] text-white">
+        <CDCLogo />
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-fuchsia-400/30 border-t-cyan-300" />
+        <p className="text-xs font-semibold text-slate-400">Abrindo player do canal...</p>
+      </div>
+    );
+  }
+
   if (standaloneChannel) {
     return (
       <>
@@ -346,6 +486,9 @@ export function App() {
         totalPorts={overview?.totalPorts ?? 10000}
         totalListeners={overview?.totalListeners ?? 764000}
         onQuickNewChannel={() => setShowNewChannelModal(true)}
+        userName={authUser?.name}
+        userRole={authUser?.role === 'admin' ? 'Administrador' : authUser?.role || 'Operacional'}
+        onLogout={authStatus === 'authenticated' ? handleLogout : undefined}
       >
         {activeTab === 'dashboard' && (
           <Dashboard

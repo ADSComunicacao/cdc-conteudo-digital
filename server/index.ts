@@ -1,6 +1,32 @@
 import express from 'express';
 import cors from 'cors';
+import fs from 'node:fs';
+import path from 'node:path';
 import { CDCStore } from './store';
+import {
+  createSession,
+  createUser,
+  findUserByEmail,
+  findValidSessionUser,
+  getDbMode,
+  getTableCount,
+  initDatabase,
+  listUsers,
+  markLogin,
+  persistAppState,
+  revokeSession,
+  writeAuditLog,
+} from './db';
+import {
+  buildClearedSessionCookie,
+  buildSessionCookie,
+  extractSessionToken,
+  generateSessionToken,
+  isUserRole,
+  publicUser,
+  verifyPassword,
+  type PublicUser,
+} from './auth';
 import type {
   CommercialBlock,
   DayOfWeek,
@@ -11,12 +37,56 @@ import type {
   StudioCall,
 } from '../src/types/cdc';
 
+type AuthedRequest = express.Request & { user?: PublicUser; sessionToken?: string };
+
 const app = express();
-app.use(cors());
+app.use(cors({ origin: true, credentials: true }));
 app.use(express.json());
 
 const store = new CDCStore();
 const sseClients = new Set<express.Response>();
+
+function clientIp(req: express.Request): string | null {
+  const forwarded = req.headers['x-forwarded-for'];
+  if (typeof forwarded === 'string' && forwarded.trim()) return forwarded.split(',')[0].trim();
+  return req.ip || null;
+}
+
+async function requireAuth(req: AuthedRequest, res: express.Response, next: express.NextFunction) {
+  try {
+    const token = extractSessionToken(req);
+    if (!token) {
+      res.status(401).json({ error: 'Não autenticado' });
+      return;
+    }
+    const user = await findValidSessionUser(token);
+    if (!user) {
+      res.status(401).json({ error: 'Sessão inválida ou expirada' });
+      return;
+    }
+    req.user = user;
+    req.sessionToken = token;
+    next();
+  } catch {
+    res.status(401).json({ error: 'Não autenticado' });
+  }
+}
+
+function requireAdmin(req: AuthedRequest, res: express.Response, next: express.NextFunction) {
+  if (!req.user || req.user.role !== 'admin') {
+    res.status(403).json({ error: 'Acesso restrito a administradores' });
+    return;
+  }
+  next();
+}
+
+function isPublicApi(req: express.Request): boolean {
+  const p = req.path;
+  if (p === '/api/health') return true;
+  if (p === '/api/auth/login' || p === '/api/auth/logout' || p === '/api/auth/me') return true;
+  if (p.startsWith('/api/public/player/')) return true;
+  return false;
+}
 
 // Broadcast live metrics every 2.2 seconds
 setInterval(() => {
@@ -32,8 +102,137 @@ app.get('/api/health', (_req, res) => {
   res.json({
     ok: true,
     brand: 'CDC Conteúdo Digital',
+    db: getDbMode(),
+    tables: getTableCount(),
     totalPorts: store.getAllPorts().length,
   });
+});
+
+app.post('/api/auth/login', async (req, res) => {
+  const email = String(req.body?.email || '');
+  const password = String(req.body?.password || '');
+  if (!email.trim() || !password) {
+    res.status(400).json({ error: 'Informe e-mail e senha.' });
+    return;
+  }
+
+  const user = await findUserByEmail(email);
+  if (!user || !user.active || !verifyPassword(password, user.password_hash)) {
+    res.status(401).json({ error: 'E-mail ou senha inválidos.' });
+    return;
+  }
+
+  const token = generateSessionToken();
+  await createSession({
+    userId: user.id,
+    token,
+    ipAddress: clientIp(req),
+    userAgent: typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : null,
+  });
+  await markLogin(user.id);
+  await writeAuditLog({
+    userId: user.id,
+    action: 'login',
+    entity: 'cdc_users',
+    entityId: user.id,
+  });
+
+  res.setHeader('Set-Cookie', buildSessionCookie(token));
+  res.json({
+    ok: true,
+    user: publicUser(user),
+    token,
+  });
+});
+
+app.post('/api/auth/logout', async (req, res) => {
+  const token = extractSessionToken(req);
+  if (token) {
+    const user = await findValidSessionUser(token);
+    await revokeSession(token);
+    await writeAuditLog({
+      userId: user?.id ?? null,
+      action: 'logout',
+      entity: 'cdc_sessions',
+    });
+  }
+  res.setHeader('Set-Cookie', buildClearedSessionCookie());
+  res.json({ ok: true });
+});
+
+app.get('/api/auth/me', async (req, res) => {
+  const token = extractSessionToken(req);
+  if (!token) {
+    res.status(401).json({ error: 'Não autenticado' });
+    return;
+  }
+  const user = await findValidSessionUser(token);
+  if (!user) {
+    res.status(401).json({ error: 'Não autenticado' });
+    return;
+  }
+  res.json({ ok: true, user });
+});
+
+app.get('/api/public/player/:slug', (req, res) => {
+  const port = store.getPortByIdOrSlug(req.params.slug);
+  if (!port) {
+    res.status(404).json({ error: 'Canal não encontrado' });
+    return;
+  }
+  res.json(port);
+});
+
+app.use((req, res, next) => {
+  if (!req.path.startsWith('/api')) {
+    next();
+    return;
+  }
+  if (isPublicApi(req)) {
+    next();
+    return;
+  }
+  void requireAuth(req as AuthedRequest, res, next);
+});
+
+app.get('/api/auth/users', requireAdmin, async (_req, res) => {
+  const users = await listUsers();
+  res.json({ users });
+});
+
+app.post('/api/auth/users', requireAdmin, async (req: AuthedRequest, res) => {
+  const name = String(req.body?.name || '').trim();
+  const email = String(req.body?.email || '').trim();
+  const password = String(req.body?.password || '');
+  const role = req.body?.role ?? 'operador';
+
+  if (!name || !email || !password) {
+    res.status(400).json({ error: 'Informe nome, e-mail e senha.' });
+    return;
+  }
+  if (password.length < 8) {
+    res.status(400).json({ error: 'A senha deve ter pelo menos 8 caracteres.' });
+    return;
+  }
+  if (!isUserRole(role)) {
+    res.status(400).json({ error: 'Perfil inválido.' });
+    return;
+  }
+
+  try {
+    const user = await createUser({ name, email, password, role });
+    await writeAuditLog({
+      userId: req.user?.id ?? null,
+      action: 'create_user',
+      entity: 'cdc_users',
+      entityId: user.id,
+      details: { email: user.email, role: user.role },
+    });
+    res.status(201).json({ user });
+  } catch (err) {
+    const status = (err as Error & { status?: number }).status || 500;
+    res.status(status).json({ error: err instanceof Error ? err.message : 'Falha ao criar usuário' });
+  }
 });
 
 // SSE Live Stream
@@ -453,7 +652,7 @@ app.get('/api/studio/calls', (_req, res) => {
   res.json(store.state.studioCalls);
 });
 
-app.post('/api/studio/calls', (req, res) => {
+app.post('/api/studio/calls', (req: AuthedRequest, res) => {
   const now = new Date();
   const hh = String(now.getHours()).padStart(2, '0');
   const mm = String(now.getMinutes()).padStart(2, '0');
@@ -469,11 +668,45 @@ app.post('/api/studio/calls', (req, res) => {
   };
   store.state.studioCalls.unshift(call);
   store.save();
+  void writeAuditLog({
+    userId: req.user?.id ?? null,
+    action: 'studio_call',
+    entity: 'cdc_studio_calls',
+    entityId: call.id,
+  });
   res.status(201).json(call);
 });
 
-const PORT = Number(process.env.PORT) || 3001;
-app.listen(PORT, () => {
-  console.log(`[CDC API] Servidor operacional rodando em http://localhost:${PORT}`);
-  console.log(`[CDC API] Pool ativo com ${store.getAllPorts().length} portas/links prontos.`);
+const distDir = path.resolve(process.cwd(), 'dist');
+if (fs.existsSync(distDir)) {
+  app.use(express.static(distDir));
+  app.use((req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      next();
+      return;
+    }
+    if (req.path.startsWith('/api')) {
+      next();
+      return;
+    }
+    res.sendFile(path.join(distDir, 'index.html'));
+  });
+}
+
+async function bootstrap() {
+  const hydrated = await initDatabase(store.state);
+  store.replaceState(hydrated);
+  await persistAppState(store.state);
+
+  const PORT = Number(process.env.PORT) || 3001;
+  app.listen(PORT, () => {
+    console.log(`[CDC API] Servidor operacional rodando em http://localhost:${PORT}`);
+    console.log(`[CDC API] Pool ativo com ${store.getAllPorts().length} portas/links prontos.`);
+    console.log(`[CDC API] Banco: ${getDbMode()} · tabelas: ${getTableCount()}`);
+  });
+}
+
+bootstrap().catch((err) => {
+  console.error('[CDC API] Falha ao iniciar:', err);
+  process.exit(1);
 });
